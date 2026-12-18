@@ -81,6 +81,14 @@ fn validate_with_rotation(cookie: &Cookie) -> Result<(Profile, Cookie)> {
         .read_to_string()
         .map_err(|_| Error::new("could not read Rokori's account response"))?;
 
+    let profile = parse_identity_response(status, &body)?;
+    Ok((profile, rotated.unwrap_or_else(|| cookie.clone())))
+}
+
+
+/// Interpret the identity response separately from transport so status handling
+/// is covered by deterministic unit tests.
+fn parse_identity_response(status: u16, body: &str) -> Result<Profile> {
     if status != 200 {
         return Err(match status {
             401 => Error::new("Rokori session is signed out or expired (HTTP 401)"),
@@ -89,9 +97,8 @@ fn validate_with_rotation(cookie: &Cookie) -> Result<(Profile, Cookie)> {
         });
     }
 
-    let profile = serde_json::from_str::<Profile>(&body)
-        .map_err(|_| Error::new("Rokori returned an unexpected account profile"))?;
-    Ok((profile, rotated.unwrap_or_else(|| cookie.clone())))
+    serde_json::from_str::<Profile>(body)
+        .map_err(|_| Error::new("Rokori returned an unexpected account profile"))
 }
 
 /// Read only the session cookie we expect; ignore unrelated Set-Cookie values.
@@ -215,6 +222,22 @@ mod tests {
     }
 
     #[test]
+    fn identity_statuses_are_reported_without_parsing_error_bodies() {
+        assert_eq!(
+            parse_identity_response(401, "not json").unwrap_err().to_string(),
+            "Rokori session is signed out or expired (HTTP 401)"
+        );
+        assert_eq!(
+            parse_identity_response(403, "not json").unwrap_err().to_string(),
+            "Rokori refused the session check (HTTP 403)"
+        );
+        assert_eq!(
+            parse_identity_response(503, "not json").unwrap_err().to_string(),
+            "Rokori session check failed (HTTP 503)"
+        );
+    }
+
+    #[test]
     fn profile_display_uses_handle_when_display_name_matches() {
         let p = Profile {
             id: 7,
@@ -231,7 +254,8 @@ mod tests {
 
     #[test]
     fn profile_accepts_the_mobile_clients_identity_shape() {
-        let p: Profile = serde_json::from_str(
+        let p = parse_identity_response(
+            200,
             r#"{"id":42,"name":"Example","displayName":"Example User"}"#,
         )
         .unwrap();
