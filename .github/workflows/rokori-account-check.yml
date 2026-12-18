@@ -5,6 +5,8 @@ on:
     branches: [rokori-browser-login-ui]
     paths:
       - "crates/rustudio-account/**"
+      - "crates/rustudio-player/**"
+      - "src/account_ui.rs"
       - ".github/workflows/rokori-account-check.yml"
   workflow_dispatch:
 
@@ -13,7 +15,7 @@ permissions:
 
 jobs:
   account-check:
-    name: Compile and test account crate
+    name: Compile Rokori account and editor integration
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -22,5 +24,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Check account crate
         run: cargo check --locked -p rustudio-account
+      - name: Check player account integration
+        run: cargo check --locked -p rustudio-player
+      - name: Check editor integration
+        run: cargo check --locked -p rustudio
       - name: Run Rokori identity tests
         run: cargo test --locked -p rustudio-account rokori::tests
