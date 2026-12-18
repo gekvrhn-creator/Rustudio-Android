@@ -125,3 +125,10 @@ note. Later cookie-header and profile-edge-case commits were pushed while that
 run was in progress and are not covered by its completed compile step.
 A fresh run for those latest commits is still required before treating the
 current branch as verified.
+
+
+The identity validator now maps ureq 3's non-2xx `StatusCode` errors to
+specific, credential-safe 401/403/other HTTP messages. This matters because
+ureq 3 returns non-success HTTP statuses as errors by default; treating every
+such result as a transport failure would mislabel an expired session as a
+network outage. This change is pushed but still needs a fresh CI run.
