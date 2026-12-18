@@ -1,6 +1,7 @@
 //! Play sessions, the game viewport and the standalone player.
 
 pub mod account;
+pub mod rokori_account;
 pub mod asset_report;
 pub mod edit_audio;
 pub mod emote_wheel;
