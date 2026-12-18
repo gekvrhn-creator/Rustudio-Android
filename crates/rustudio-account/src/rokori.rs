@@ -59,7 +59,18 @@ fn validate_with_rotation(cookie: &Cookie) -> Result<(Profile, Cookie)> {
         .header("Origin", ORIGIN)
         .header("Referer", REFERER)
         .call()
-        .map_err(|_| Error::new("could not reach Rokori's account service"))?;
+        .map_err(|error| match error {
+            // ureq 3 treats non-2xx responses as errors by default. Preserve
+            // useful signed-out/forbidden feedback instead of misreporting
+            // those responses as network failures.
+            ureq::Error::StatusCode(401) =>
+                Error::new("Rokori session is signed out or expired (HTTP 401)"),
+            ureq::Error::StatusCode(403) =>
+                Error::new("Rokori refused the session check (HTTP 403)"),
+            ureq::Error::StatusCode(status) =>
+                Error::new(format!("Rokori session check failed (HTTP {status})")),
+            _ => Error::new("could not reach Rokori's account service"),
+        })?;
 
     let status = response.status().as_u16();
     let rotated = rotated_session_cookie(response.headers());
