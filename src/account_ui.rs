@@ -25,6 +25,11 @@ impl Editor {
             self.start.forget_lists();
         }
         if self.game.account.open {
+            self.game.rokori_account.restore();
+            self.game.rokori_account.poll();
+            if self.game.rokori_account.busy() {
+                ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            }
             self.account_popover(ctx);
         }
         self.roblox_destination_window(ctx);
@@ -77,6 +82,9 @@ impl Editor {
 
     fn account_contents(&mut self, ui: &mut egui::Ui) {
         let pal = theme::current();
+        let status_text = self.game.rokori_account.status_label();
+        let connected = self.game.rokori_account.connected();
+        let mut disconnect_clicked = false;
 
         pad(ui, 14.0, 14.0, |ui| {
             ui.horizontal(|ui| {
@@ -86,7 +94,7 @@ impl Editor {
                     ui.add_space(3.0);
                     ui.label(RichText::new("Rokori account").size(15.0).strong().color(pal.text));
                     ui.add_space(3.0);
-                    ui.label(RichText::new("Not connected").size(12.0).color(pal.text_muted));
+                    ui.label(RichText::new(status_text).size(12.0).color(pal.text_muted));
                 });
             });
         });
@@ -115,15 +123,25 @@ impl Editor {
                 crate::browser::open_url(ui.ctx(), "https://www.rokori.com/welcome");
             }
 
-            ui.add_space(10.0);
-            ui.label(
-                RichText::new(
-                    "After signing in, return to Studio. Automatic account connection is not available in this test build yet.",
-                )
-                .size(11.0)
-                .color(pal.warning),
-            );
+            if connected {
+                ui.add_space(8.0);
+                if ui.button("Sign out of Rokori").clicked() {
+                    disconnect_clicked = true;
+                }
+            } else {
+                ui.add_space(10.0);
+                ui.label(
+                    RichText::new(
+                        "Browser sign-in still needs an official app handoff before it can connect automatically.",
+                    )
+                    .size(11.0)
+                    .color(pal.warning),
+                );
+            }
         });
+        if disconnect_clicked {
+            self.game.rokori_account.disconnect();
+        }
     }
 
     /// Paints a neutral account icon until Rokori session support is connected.
