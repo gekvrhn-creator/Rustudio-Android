@@ -125,7 +125,7 @@ impl RokoriAccount {
     }
 
     pub fn connected(&self) -> bool {
-        matches!(self.status, Status::Connected(_))
+        matches!(&self.status, Status::Connected(_))
     }
 
     /// Clear the independent Rokori keyring entry without touching Roblox.
