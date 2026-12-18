@@ -62,3 +62,17 @@ This is intentionally not wired into the account UI or the existing Roblox
 persistence/rotation, and Rokori-compatible asset/cloud endpoints remain
 separate work. The module has not yet been compiled or run in CI; the focused
 workflow is present on the feature branch but GitHub has not reported a run.
+
+
+### Separate validated-session storage
+
+The account crate now has a distinct `rokori-session-cookie` keyring slot.
+`rokori::connect` validates the cookie against the Rokori identity endpoint
+before storing it; `restore` reloads and revalidates it; `disconnect` clears
+only that slot. On Android this uses the repository's existing Android
+Keystore-backed keyring implementation. It does not overwrite or delete the
+existing Roblox account credential.
+
+This is session persistence after a credential has been obtained. It does not
+solve browser-to-app credential handoff. No browser cookie scraping, password
+collection, or invented callback is used.
