@@ -54,7 +54,7 @@ fn validate_with_rotation(cookie: &Cookie) -> Result<(Profile, Cookie)> {
     let cookie_header = cookie.header();
     let mut response = agent
         .get(AUTHENTICATED_URL)
-        .header("Cookie", &cookie_header)
+        .header("Cookie", cookie_header.as_str())
         .header("Accept", "application/json")
         .header("Origin", ORIGIN)
         .header("Referer", REFERER)
