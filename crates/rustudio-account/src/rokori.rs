@@ -76,6 +76,63 @@ pub fn validate(cookie: &Cookie) -> Result<Profile> {
         .map_err(|_| Error::new("Rokori returned an unexpected account profile"))
 }
 
+
+/// Keyring slot is separate from the existing Roblox account session.
+const KEYRING_USER: &str = "rokori-session-cookie";
+
+/// A Rokori identity backed by a validated session cookie.
+pub struct Session {
+    cookie: Cookie,
+    pub profile: Profile,
+}
+
+impl std::fmt::Debug for Session {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RokoriSession")
+            .field("profile", &self.profile)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Validate first, then persist in the platform keyring (Android Keystore-backed
+/// store on Android). An invalid cookie is never saved.
+pub fn connect(cookie: Cookie) -> Result<Session> {
+    let profile = validate(&cookie)?;
+    crate::store::save(KEYRING_USER, cookie.header().trim_start_matches(".ROBLOSECURITY=").as_bytes())
+        .map_err(|_| Error::new("could not securely save the Rokori session on this device"))?;
+    Ok(Session { cookie, profile })
+}
+
+/// Restore the separately stored Rokori cookie and revalidate it with Rokori.
+/// The secret is not returned in errors or debug output.
+pub fn restore() -> Result<Option<Session>> {
+    let Some(bytes) = crate::store::load(KEYRING_USER)
+        .map_err(|_| Error::new("could not access the device's secure Rokori session storage"))?
+    else {
+        return Ok(None);
+    };
+    let raw = String::from_utf8(bytes)
+        .map_err(|_| Error::new("stored Rokori session is unreadable"))?;
+    let cookie = Cookie::new(&raw)
+        .ok_or_else(|| Error::new("stored Rokori session is invalid"))?;
+    let profile = validate(&cookie)?;
+    Ok(Some(Session { cookie, profile }))
+}
+
+/// Sign out of Rokori without touching the separate Roblox account slot.
+pub fn disconnect() -> Result<()> {
+    crate::store::delete(KEYRING_USER)
+        .map_err(|_| Error::new("could not clear the stored Rokori session"))
+}
+
+impl Session {
+    /// Recheck that the stored identity is still accepted by Rokori.
+    pub fn refresh_profile(&mut self) -> Result<()> {
+        self.profile = validate(&self.cookie)?;
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
