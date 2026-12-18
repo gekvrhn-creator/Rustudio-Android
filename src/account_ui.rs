@@ -17,9 +17,17 @@ pub(crate) use destination::Picker;
 
 impl Editor {
     pub fn account_window(&mut self, ctx: &egui::Context) {
+        if self.game.account.open || self.cloud_upload_mode().is_some() {
+            self.game.account.restore();
+        }
+        if self.game.account.take_changed() {
+            self.cloud.forget_lists();
+            self.start.forget_lists();
+        }
         if self.game.account.open {
             self.account_popover(ctx);
         }
+        self.roblox_destination_window(ctx);
     }
 
     /// The account dropdown under the top-right account button.
