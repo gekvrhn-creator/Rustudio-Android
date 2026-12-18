@@ -7,6 +7,8 @@
 
 use egui::RichText;
 use crate::app::Editor;
+use crate::account::client_snapshot;
+pub use crate::account::SessionState;
 use crate::studio_ui::theme;
 
 #[path = "account_destination.rs"]
