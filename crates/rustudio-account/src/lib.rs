@@ -21,6 +21,7 @@ pub mod http;
 pub mod mock;
 pub mod plugins;
 pub mod quick_login;
+pub mod rokori;
 pub mod session;
 pub mod store;
 pub mod web_social;
