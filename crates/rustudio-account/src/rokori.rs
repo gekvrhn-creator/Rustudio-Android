@@ -5,8 +5,8 @@
 //! claim to implement browser sign-in, session acquisition, or the rest of the
 //! Rokori Studio API.
 
-use serde::{Deserialize, Serialize};
 use crate::session::{session_agent, Cookie};
+use serde::{Deserialize, Serialize};
 use crate::{Error, Result};
 
 /// Identity endpoint observed in the Rokori Android client's URL builder.
@@ -56,8 +56,7 @@ pub fn validate(cookie: &Cookie) -> Result<Profile> {
         .map_err(|_| Error::new("could not reach Rokori's account service"))?;
 
     let status = response.status().as_u16();
-    let mut body = String::new();
-    body = response
+    let body = response
         .body_mut()
         .with_config()
         .limit(1 << 20)
@@ -75,7 +74,6 @@ pub fn validate(cookie: &Cookie) -> Result<Profile> {
     serde_json::from_str::<Profile>(&body)
         .map_err(|_| Error::new("Rokori returned an unexpected account profile"))
 }
-
 
 /// Keyring slot is separate from the existing Roblox account session.
 const KEYRING_USER: &str = "rokori-session-cookie";
@@ -98,7 +96,9 @@ impl std::fmt::Debug for Session {
 /// store on Android). An invalid cookie is never saved.
 pub fn connect(cookie: Cookie) -> Result<Session> {
     let profile = validate(&cookie)?;
-    crate::store::save(KEYRING_USER, cookie.header().trim_start_matches(".ROBLOSECURITY=").as_bytes())
+    let raw_cookie = cookie.header();
+    let raw_cookie = raw_cookie.trim_start_matches(".ROBLOSECURITY=");
+    crate::store::save(KEYRING_USER, raw_cookie.as_bytes())
         .map_err(|_| Error::new("could not securely save the Rokori session on this device"))?;
     Ok(Session { cookie, profile })
 }
