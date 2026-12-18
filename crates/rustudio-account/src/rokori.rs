@@ -62,19 +62,7 @@ fn validate_with_rotation(cookie: &Cookie) -> Result<(Profile, Cookie)> {
         .map_err(|_| Error::new("could not reach Rokori's account service"))?;
 
     let status = response.status().as_u16();
-    let rotated = response
-        .headers()
-        .get_all("set-cookie")
-        .iter()
-        .filter_map(|value| value.to_str().ok())
-        .find_map(|raw| {
-            let pair = raw.split(';').next()?;
-            let (name, _) = pair.split_once('=')?;
-            if !name.trim().eq_ignore_ascii_case(".ROBLOSECURITY") {
-                return None;
-            }
-            Cookie::new(raw)
-        });
+    let rotated = rotated_session_cookie(response.headers());
     let body = response
         .body_mut()
         .with_config()
@@ -93,6 +81,22 @@ fn validate_with_rotation(cookie: &Cookie) -> Result<(Profile, Cookie)> {
     let profile = serde_json::from_str::<Profile>(&body)
         .map_err(|_| Error::new("Rokori returned an unexpected account profile"))?;
     Ok((profile, rotated.unwrap_or_else(|| cookie.clone())))
+}
+
+/// Read only the session cookie we expect; ignore unrelated Set-Cookie values.
+fn rotated_session_cookie(headers: &ureq::http::HeaderMap) -> Option<Cookie> {
+    headers
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .find_map(|raw| {
+            let pair = raw.split(';').next()?;
+            let (name, _) = pair.split_once('=')?;
+            name.trim()
+                .eq_ignore_ascii_case(".ROBLOSECURITY")
+                .then(|| Cookie::new(raw))
+                .flatten()
+        })
 }
 
 /// Keyring slot is separate from the existing Roblox account session.
@@ -175,6 +179,28 @@ mod tests {
             AUTHENTICATED_URL,
             "https://users.rokori.com/v1/users/authenticated"
         );
+    }
+
+    #[test]
+    fn rotation_parser_ignores_unrelated_cookies() {
+        let mut headers = ureq::http::HeaderMap::new();
+        headers.append(
+            "set-cookie",
+            "other=value; Path=/".parse().unwrap(),
+        );
+        assert!(rotated_session_cookie(&headers).is_none());
+    }
+
+    #[test]
+    fn rotation_parser_accepts_only_the_rokori_session_cookie() {
+        let mut headers = ureq::http::HeaderMap::new();
+        headers.append(
+            "set-cookie",
+            ".ROBLOSECURITY=new-session; Path=/; Secure; HttpOnly".parse().unwrap(),
+        );
+        let cookie = rotated_session_cookie(&headers).unwrap();
+        assert_eq!(cookie.header(), ".ROBLOSECURITY=new-session");
+        assert_eq!(format!("{cookie:?}"), "<redacted>");
     }
 
     #[test]
