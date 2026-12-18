@@ -1,0 +1,48 @@
+# Rokori Android authentication research
+
+Status: static APK/source inspection only. No account credentials, cookies, or live authenticated requests were used.
+
+## What was inspected
+
+The uploaded Android package decompiles to package `com.rokori.client`, version `2.742.1059`. Its manifest and Java/Kotlin sources identify it as a Roblox-derived Android client configured for the Rokori web/API domains. This is useful implementation evidence, but it is not the Rustudio source and does not by itself document Rokori Studio's account API.
+
+## Confirmed from the Android client
+
+- Its runtime base web host is configured as `www.rokori.com`.
+- Its URL builder derives service hosts from the Rokori domain, including `apis.`, `users.`, `auth.`, `economy.`, and `billing.`.
+- Its authenticated-user URL is built as `https://users.<configured-domain>/v1/users/authenticated`.
+- Its login and signup pages are built under the configured web host at `captcha/app/login` and `captcha/app/signup`, with a hybrid-return-token query parameter.
+- Its native cookie-storage component migrates cookies from the app's WebView at `https://www.rokori.com`, stores the `.ROBLOSECURITY` cookie in app-private SharedPreferences, and can populate the app's WebView cookie jar for the configured domain.
+- The client also synchronizes cookies with its native engine.
+
+These findings describe the mobile client's internal compatibility/session plumbing. The cookie name alone does not establish that it is the same credential type or login contract used by Rokori Studio.
+
+## What this does NOT prove
+
+- It does not reveal a verified public OAuth client ID, redirect URI, or supported Studio login callback.
+- It does not prove that a browser sign-in completed in Chrome will automatically sign Rustudio in.
+- It does not prove that Rustudio can safely reuse the mobile client's internal cookie store.
+- It does not justify changing Rustudio's existing Roblox service URLs by blindly replacing hostnames.
+
+## Rustudio integration gap
+
+The current Rustudio account crate is still Roblox-specific in important places: it validates sessions against `users.roblox.com/v1/users/authenticated`, and its quick-login flow calls Roblox sign-in endpoints. The Android account panel currently opens `https://www.rokori.com/welcome` but correctly remains in a "Not connected" state.
+
+Rustudio's Android launcher is a `NativeActivity`; the current Java activity does not provide an embedded WebView login bridge. A normal external-browser login also has a separate cookie store from an app's WebView, so the app must not assume it can read the browser's session cookie.
+
+## Safe next steps
+
+1. Obtain the official Rokori Studio/mobile auth contract or confirmation from the Rokori maintainers: supported login URL, callback mechanism, session validation endpoint, and API host requirements.
+2. Keep the existing browser button honest until that contract is known.
+3. Implement a one-time authorization-code/deep-link flow if the service supports it; validate state and use PKCE where supported. Do not copy browser cookies or ask users to paste session tokens.
+4. Add a Rokori-specific account backend behind a distinct configuration, with tests for signed-out, successful sign-in, expired session, and sign-out.
+5. Build and test on Android only after the actual callback and endpoint contract is verified.
+
+## Evidence references
+
+- Decompiled manifest: `resources/AndroidManifest.xml` (package and version).
+- Decompiled config adapter: `sources/batch-13/cj/c.java` (sets `www.rokori.com` as the configured base host).
+- Decompiled URL builder: `sources/batch-17/p001sg/y0.java` (domain-derived service hosts and login/signup/authenticated-user URLs).
+- Decompiled cookie store: `sources/batch-18/wk/e.java` (WebView-to-native cookie migration and app-private persistence).
+- Rustudio account implementation: `crates/rustudio-account/src/session.rs`, `quick_login.rs`.
+- Rustudio Android activity/manifest: `crates/rustudio-android/java/.../RustudioActivity.java`, `crates/rustudio-android/manifest.yaml`.
