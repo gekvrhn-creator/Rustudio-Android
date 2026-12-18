@@ -204,6 +204,21 @@ mod tests {
     }
 
     #[test]
+    fn profile_display_uses_handle_when_display_name_matches() {
+        let p = Profile {
+            id: 7,
+            name: "Builder".into(),
+            display_name: "Builder".into(),
+        };
+        assert_eq!(p.display(), "@Builder");
+    }
+
+    #[test]
+    fn profile_rejects_missing_required_identity_fields() {
+        assert!(serde_json::from_str::<Profile>(r#"{"id":7,"name":"Builder"}"#).is_err());
+    }
+
+    #[test]
     fn profile_accepts_the_mobile_clients_identity_shape() {
         let p: Profile = serde_json::from_str(
             r#"{"id":42,"name":"Example","displayName":"Example User"}"#,
