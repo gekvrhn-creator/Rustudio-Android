@@ -1,0 +1,75 @@
+name: Inspect uploaded Rokori source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out uploaded parts
+        uses: actions/checkout@v4
+
+      - name: Install 7-Zip
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full
+
+      - name: Reassemble and validate archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          parts=(
+            p_7e6543a44a0b4cae1.7z
+            p_7e6543a44a0b4cae2.7z
+            p_7e6543a44a0b4cae3.7z
+            p_7e6543a44a0b4cae4.7z
+            p_7e6543a44a0b4cae5.7z
+            p_7e6543a44a0b4cae6.7z
+            p_7e6543a44a0b4cae7.7z
+            p_7e6543a44a0b4cae8.7z
+            p_7e6543a44a0b4cae9.7z
+            p_7e6543a44a0b4cae10.7z
+          )
+          for part in "${parts[@]}"; do
+            test -s "$part"
+            sha256sum "$part"
+          done
+          cat "${parts[@]}" > /tmp/rokori-source.7z
+          7z t /tmp/rokori-source.7z
+
+      - name: Extract and identify authentication source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rokori-source
+          7z x /tmp/rokori-source.7z -o/tmp/rokori-source -y
+          find /tmp/rokori-source -type f | wc -l | tee /tmp/file-count.txt
+          find /tmp/rokori-source -type f | grep -Ei '(auth|login|session|account|oauth|cookie|token|deep.?link)' | head -300 > /tmp/auth-candidates.txt || true
+          grep -RniE --include='*.kt' --include='*.java' --include='*.swift' --include='*.xml' --include='*.json' --include='*.dart' --include='*.rs' --include='*.ts' --include='*.js' '(rokori\\.com|auth|oauth|callback|deep.?link|session|login|token)' /tmp/rokori-source > /tmp/auth-matches.txt || true
+          echo "Extracted files: $(cat /tmp/file-count.txt)"
+          echo "Auth-related filenames:"
+          cat /tmp/auth-candidates.txt
+          echo "Auth-related source matches (first 1500 lines):"
+          head -1500 /tmp/auth-matches.txt
+
+      - name: Upload extracted source for focused inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: rokori-source-extracted
+          path: /tmp/rokori-source/
+          retention-days: 7
+
+      - name: Upload authentication search results
+        uses: actions/upload-artifact@v4
+        with:
+          name: rokori-auth-search
+          path: |
+            /tmp/auth-candidates.txt
+            /tmp/auth-matches.txt
+            /tmp/file-count.txt
+          retention-days: 7
