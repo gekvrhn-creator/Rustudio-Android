@@ -115,6 +115,19 @@ impl RokoriAccount {
         self.busy
     }
 
+    pub fn status_label(&self) -> String {
+        match &self.status {
+            Status::Checking => "Checking Rokori session…".to_string(),
+            Status::Connected(profile) => profile.display(),
+            Status::Disconnected(Some(error)) => format!("Not connected: {error}"),
+            Status::Disconnected(None) => "Not connected".to_string(),
+        }
+    }
+
+    pub fn connected(&self) -> bool {
+        matches!(self.status, Status::Connected(_))
+    }
+
     /// Clear the independent Rokori keyring entry without touching Roblox.
     pub fn disconnect(&mut self) {
         if self.busy || self.session.is_none() {
