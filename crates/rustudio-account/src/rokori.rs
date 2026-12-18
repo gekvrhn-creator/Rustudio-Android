@@ -5,11 +5,7 @@
 //! claim to implement browser sign-in, session acquisition, or the rest of the
 //! Rokori Studio API.
 
-use std::io::Read;
-
 use serde::{Deserialize, Serialize};
-use ureq::ResponseExt;
-
 use crate::session::{session_agent, Cookie};
 use crate::{Error, Result};
 
@@ -61,11 +57,11 @@ pub fn validate(cookie: &Cookie) -> Result<Profile> {
 
     let status = response.status().as_u16();
     let mut body = String::new();
-    response
+    body = response
         .body_mut()
         .with_config()
         .limit(1 << 20)
-        .read_to_string(&mut body)
+        .read_to_string()
         .map_err(|_| Error::new("could not read Rokori's account response"))?;
 
     if status != 200 {
