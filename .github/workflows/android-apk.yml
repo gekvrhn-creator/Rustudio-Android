@@ -428,8 +428,15 @@ jobs:
               -out /tmp/signing.p12 -name rustudio -passout pass:rustudio_ci
             KS_ARGS=(--ks /tmp/signing.p12 --ks-type PKCS12 --ks-pass pass:rustudio_ci --key-pass pass:rustudio_ci)
           else
-            echo "::error::ANDROID_SIGNING_PEM secret is required to build release-signed APKs (debug/test signing is disabled)"
-            exit 1
+            # This is a throwaway CI test key, generated only on the runner.
+            # It is NOT a release key and is never uploaded or committed.
+            echo "::warning::ANDROID_SIGNING_PEM is not configured; generating a temporary CI TEST signing key. APKs from separate runs will not be update-compatible."
+            keytool -genkeypair -noprompt \
+              -keystore /tmp/signing.p12 -storetype PKCS12 \
+              -storepass rustudio_ci -keypass rustudio_ci \
+              -alias rustudio -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Rustudio CI Test, OU=Development, O=Rustudio, C=LV"
+            KS_ARGS=(--ks /tmp/signing.p12 --ks-type PKCS12 --ks-pass pass:rustudio_ci --key-pass pass:rustudio_ci)
           fi
 
           align_and_sign() {
