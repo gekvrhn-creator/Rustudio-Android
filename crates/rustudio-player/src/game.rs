@@ -27,6 +27,8 @@ pub struct Game {
     pub assets: rustudio_core::assets::AssetStore,
     pub log: Vec<LogLine>,
     pub account: crate::account::Account,
+    /// Independent Rokori identity; never shares the Roblox session.
+    pub rokori_account: crate::rokori_account::RokoriAccount,
     /// The running Play / Run session, if any.
     pub play: Option<crate::play::PlaySession>,
     /// Edit-mode on-demand Sound loading and preview playback.
@@ -192,6 +194,7 @@ impl Game {
             assets: Default::default(),
             log: Vec::new(),
             account: crate::account::Account::new(),
+            rokori_account: crate::rokori_account::RokoriAccount::new(),
             play: None,
             edit_audio: Default::default(),
             play_thread: None,
