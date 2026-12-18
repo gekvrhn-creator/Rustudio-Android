@@ -92,3 +92,11 @@ register a guessed callback or treat simply returning from the browser as a
 successful sign-in. The missing browser handoff remains a blocker pending an
 officially documented redirect/deep-link contract or maintainer-provided
 integration details.
+
+
+The identity validator also checks `Set-Cookie` on the fixed HTTPS
+`users.rokori.com` response for a replacement `.ROBLOSECURITY` value. A
+replacement is persisted to the separate Rokori keyring slot after successful
+identity validation, including on restore/refresh. Other cookie names are
+ignored. This behavior is implemented but still awaits compilation and live
+validation against a real Rokori account.
