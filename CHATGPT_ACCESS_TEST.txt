@@ -1,0 +1,2 @@
+GitHub write-access test created by ChatGPT for the Rustudio-Android project.
+This file is safe to delete after confirming repository access.
