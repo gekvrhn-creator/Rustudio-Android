@@ -44,6 +44,12 @@ impl Profile {
 /// This function does not acquire a cookie: callers must obtain one through
 /// an official, supported sign-in handoff before invoking it.
 pub fn validate(cookie: &Cookie) -> Result<Profile> {
+    validate_with_rotation(cookie).map(|(profile, _)| profile)
+}
+
+/// Validate and return a replacement session cookie only when the HTTPS
+/// identity response explicitly rotates the same cookie name.
+fn validate_with_rotation(cookie: &Cookie) -> Result<(Profile, Cookie)> {
     let agent = session_agent();
     let cookie_header = cookie.header();
     let mut response = agent
@@ -56,6 +62,19 @@ pub fn validate(cookie: &Cookie) -> Result<Profile> {
         .map_err(|_| Error::new("could not reach Rokori's account service"))?;
 
     let status = response.status().as_u16();
+    let rotated = response
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .find_map(|raw| {
+            let pair = raw.split(';').next()?;
+            let (name, _) = pair.split_once('=')?;
+            if !name.trim().eq_ignore_ascii_case(".ROBLOSECURITY") {
+                return None;
+            }
+            Cookie::new(raw)
+        });
     let body = response
         .body_mut()
         .with_config()
@@ -71,8 +90,9 @@ pub fn validate(cookie: &Cookie) -> Result<Profile> {
         });
     }
 
-    serde_json::from_str::<Profile>(&body)
-        .map_err(|_| Error::new("Rokori returned an unexpected account profile"))
+    let profile = serde_json::from_str::<Profile>(&body)
+        .map_err(|_| Error::new("Rokori returned an unexpected account profile"))?;
+    Ok((profile, rotated.unwrap_or_else(|| cookie.clone())))
 }
 
 /// Keyring slot is separate from the existing Roblox account session.
@@ -95,7 +115,7 @@ impl std::fmt::Debug for Session {
 /// Validate first, then persist in the platform keyring (Android Keystore-backed
 /// store on Android). An invalid cookie is never saved.
 pub fn connect(cookie: Cookie) -> Result<Session> {
-    let profile = validate(&cookie)?;
+    let (profile, cookie) = validate_with_rotation(&cookie)?;
     let raw_cookie = cookie.header();
     let raw_cookie = raw_cookie.trim_start_matches(".ROBLOSECURITY=");
     crate::store::save(KEYRING_USER, raw_cookie.as_bytes())
@@ -115,7 +135,11 @@ pub fn restore() -> Result<Option<Session>> {
         .map_err(|_| Error::new("stored Rokori session is unreadable"))?;
     let cookie = Cookie::new(&raw)
         .ok_or_else(|| Error::new("stored Rokori session is invalid"))?;
-    let profile = validate(&cookie)?;
+    let (profile, cookie) = validate_with_rotation(&cookie)?;
+    let raw_cookie = cookie.header();
+    let raw_cookie = raw_cookie.trim_start_matches(".ROBLOSECURITY=");
+    crate::store::save(KEYRING_USER, raw_cookie.as_bytes())
+        .map_err(|_| Error::new("could not update the securely stored Rokori session"))?;
     Ok(Some(Session { cookie, profile }))
 }
 
@@ -128,7 +152,15 @@ pub fn disconnect() -> Result<()> {
 impl Session {
     /// Recheck that the stored identity is still accepted by Rokori.
     pub fn refresh_profile(&mut self) -> Result<()> {
-        self.profile = validate(&self.cookie)?;
+        let (profile, cookie) = validate_with_rotation(&self.cookie)?;
+        if cookie.header() != self.cookie.header() {
+            let raw_cookie = cookie.header();
+            let raw_cookie = raw_cookie.trim_start_matches(".ROBLOSECURITY=");
+            crate::store::save(KEYRING_USER, raw_cookie.as_bytes())
+                .map_err(|_| Error::new("could not update the securely stored Rokori session"))?;
+            self.cookie = cookie;
+        }
+        self.profile = profile;
         Ok(())
     }
 }
