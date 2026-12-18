@@ -100,3 +100,16 @@ replacement is persisted to the separate Rokori keyring slot after successful
 identity validation, including on restore/refresh. Other cookie names are
 ignored. This behavior is implemented but still awaits compilation and live
 validation against a real Rokori account.
+
+
+### Unit-test coverage added
+
+The identity module now has focused tests for the two important untrusted-data boundaries:
+- Profile JSON must match the mobile client's `id`, `name`, and `displayName` shape.
+- `Set-Cookie` rotation parsing ignores unrelated cookies and accepts only
+  `.ROBLOSECURITY`; the cookie's Debug representation remains redacted.
+
+These tests are part of `cargo test -p rustudio-account rokori::tests` in the
+focused workflow. They have been authored but are not yet reported as passing:
+GitHub has not returned a workflow run for the branch push, so compile/test
+status remains unverified.
