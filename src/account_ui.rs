@@ -1,7 +1,7 @@
 //! Rokori account entry point.
 //!
 //! This UI opens Rokori's official sign-in page in the system browser.
-//! It deliberately does not import Roblox cookies or run Roblox Quick Login.
+//! The old platform-specific login controls are not part of this panel.
 //! A verified Rokori app-session callback is not implemented yet, so returning
 //! from the browser must not be presented as a completed sign-in.
 
@@ -146,7 +146,7 @@ fn divider(ui: &mut egui::Ui) {
     ui.painter().rect_filled(r, 0.0, pal.divider);
 }
 
-/// A round plate with an icon (no Roblox avatar/headshot).
+/// A round plate with a neutral account icon.
 fn icon_plate(ui: &mut egui::Ui, icon: &str, size: f32) {
     let pal = theme::current();
     let (r, _) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
