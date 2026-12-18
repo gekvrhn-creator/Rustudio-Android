@@ -127,8 +127,10 @@ A fresh run for those latest commits is still required before treating the
 current branch as verified.
 
 
-The identity validator now maps ureq 3's non-2xx `StatusCode` errors to
-specific, credential-safe 401/403/other HTTP messages. This matters because
-ureq 3 returns non-success HTTP statuses as errors by default; treating every
-such result as a transport failure would mislabel an expired session as a
-network outage. This change is pushed but still needs a fresh CI run.
+The identity validator uses Rustudio's existing session agent, which is
+configured with `http_status_as_error(false)`; therefore HTTP 401/403/other
+statuses arrive as ordinary responses and are mapped to credential-safe
+messages by the identity response parser. The parser is now isolated and has
+deterministic tests for 401, 403, 503, and a valid profile response. The
+previous note about ureq's default status behavior did not account for this
+agent configuration and has been corrected.
