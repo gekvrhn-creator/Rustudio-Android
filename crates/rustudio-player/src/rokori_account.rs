@@ -6,7 +6,7 @@
 
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 
-use rustudio_account::{rokori, Profile};
+use rustudio_account::rokori;
 
 enum Message {
     Restored(Result<Option<rokori::Session>, String>),
@@ -17,7 +17,7 @@ enum Message {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Status {
     Checking,
-    Connected(Profile),
+    Connected(rokori::Profile),
     Disconnected(Option<String>),
 }
 
