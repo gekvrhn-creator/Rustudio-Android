@@ -113,3 +113,15 @@ These tests are part of `cargo test -p rustudio-account rokori::tests` in the
 focused workflow. They have been authored but are not yet reported as passing:
 GitHub has not returned a workflow run for the branch push, so compile/test
 status remains unverified.
+
+
+### CI compile milestone (2026-12-18)
+
+GitHub Actions run 50278793295 reached and completed the
+`cargo check --locked -p rustudio-account` step successfully on the backend
+changes present when that run started. The focused `cargo test --locked
+-p rustudio-account rokori::tests` step was still running at the time of this
+note. Later cookie-header and profile-edge-case commits were pushed while that
+run was in progress and are not covered by its completed compile step.
+A fresh run for those latest commits is still required before treating the
+current branch as verified.
