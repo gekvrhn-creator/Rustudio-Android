@@ -46,3 +46,19 @@ Rustudio's Android launcher is a `NativeActivity`; the current Java activity doe
 - Decompiled cookie store: `sources/batch-18/wk/e.java` (WebView-to-native cookie migration and app-private persistence).
 - Rustudio account implementation: `crates/rustudio-account/src/session.rs`, `quick_login.rs`.
 - Rustudio Android activity/manifest: `crates/rustudio-android/java/.../RustudioActivity.java`, `crates/rustudio-android/manifest.yaml`.
+
+
+## Implementation progress (2026-12-18)
+
+A first isolated Rust identity-validation module now exists at
+`crates/rustudio-account/src/rokori.rs` and is exported from the account crate.
+It uses the statically observed Rokori authenticated-user URL, sends the session
+cookie only in the HTTPS Cookie header, parses the account profile, and returns
+generic errors that do not include the credential. Unit tests cover the endpoint
+and profile shape.
+
+This is intentionally not wired into the account UI or the existing Roblox
+`Session` type. Browser-to-app session acquisition, secure Rokori-specific
+persistence/rotation, and Rokori-compatible asset/cloud endpoints remain
+separate work. The module has not yet been compiled or run in CI; the focused
+workflow is present on the feature branch but GitHub has not reported a run.
