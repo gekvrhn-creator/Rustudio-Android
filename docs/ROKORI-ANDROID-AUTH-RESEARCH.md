@@ -76,3 +76,19 @@ existing Roblox account credential.
 This is session persistence after a credential has been obtained. It does not
 solve browser-to-app credential handoff. No browser cookie scraping, password
 collection, or invented callback is used.
+
+
+### Deep-link / browser-return inspection
+
+The decompiled Android manifest was checked for every declared `VIEW` intent
+filter and data scheme. It registers Roblox game/share web links and the
+`roblox`, `robloxmobile`, and `robloxglobal` schemes. It does not declare a
+Rokori-specific callback URI or a Rokori-hosted verified app link.
+
+The login URL builder includes `hybrid-return-token=1` on its app login/signup
+pages, but the inspected manifest and activity do not establish how an external
+third-party app is meant to receive that token. Therefore Rustudio must not
+register a guessed callback or treat simply returning from the browser as a
+successful sign-in. The missing browser handoff remains a blocker pending an
+officially documented redirect/deep-link contract or maintainer-provided
+integration details.
